@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble Sort Math Speed Game</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #00cec9;
+            --accent: #fd79a8;
+            --bg: #dfe6e9;
+            --text: #2d3436;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        .game-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        h1 { margin-top: 0; color: var(--primary); }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            font-weight: bold;
+        }
+
+        .timer-bar-container {
+            width: 100%;
+            height: 10px;
+            background-color: #eee;
+            border-radius: 5px;
+            margin-bottom: 2rem;
+            overflow: hidden;
+        }
+
+        .timer-bar {
+            height: 100%;
+            background-color: var(--secondary);
+            width: 100%;
+            transition: width linear;
+        }
+
+        .bubble-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 2rem;
+        }
+
+        .bubble {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.3s;
+            box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4);
+            position: relative;
+        }
+
+        .bubble:active { transform: scale(0.95); }
+        .bubble.popped { opacity: 0; pointer-events: none; transform: scale(1.2); }
+        .bubble.wrong { background: #d63031; animation: shake 0.4s; }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        .instruction {
+            margin-bottom: 1.5rem;
+            color: #636e72;
+            font-size: 0.9rem;
+        }
+
+        #start-btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        #start-btn:hover { background-color: #5649c0; }
+        
+        .hidden { display: none; }
+        .game-over { color: #d63031; font-size: 1.5rem; margin-bottom: 1rem; }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Math Bubble Pop</h1>
+        <p class="instruction">Tap the bubbles in order: <strong>Smallest to Largest</strong> result!</p>
+        
+        <div class="stats hidden" id="stats-panel">
+            <span>Score: <span id="score">0</span></span>
+            <span>Round: <span id="round">1</span></span>
+        </div>
+
+        <div class="timer-bar-container hidden" id="timer-container">
+            <div class="timer-bar" id="timer-bar"></div>
+        </div>
+
+        <div class="bubble-container" id="bubble-area">
+            </div>
+
+        <div id="message-area"></div>
+        <button id="start-btn" onclick="startGame()">Start Game</button>
+    </div>
+
+    <script>
+        let score = 0;
+        let round = 1;
+        let gameActive = false;
+        let timerInterval;
+        let currentValues = []; // Stores {id, val, text}
+        let clickedOrder = 0; // Tracks if user clicked 1st, 2nd, or 3rd bubble
+        const MAX_TIME = 10000; // 10 seconds per round
+        let timeRemaining = MAX_TIME;
+        let lastTime = 0;
+
+        function startGame() {
+            score = 0;
+            round = 1;
+            gameActive = true;
+            document.getElementById('score').innerText = score;
+            document.getElementById('round').innerText = round;
+            document.getElementById('start-btn').classList.add('hidden');
+            document.getElementById('stats-panel').classList.remove('hidden');
+            document.getElementById('timer-container').classList.remove('hidden');
+            document.getElementById('message-area').innerHTML = '';
+            
+            nextRound();
+        }
+
+        function generateEquation() {
+            const operators = ['+', '-', '*', '/'];
+            const operator = operators[Math.floor(Math.random() * operators.length)];
+            let a, b, result, text;
+
+            // Difficulty: Easy to Moderate School Level
+            switch(operator) {
+                case '+':
+                    a = Math.floor(Math.random() * 50) + 1;
+                    b = Math.floor(Math.random() * 50) + 1;
+                    result = a + b;
+                    text = `${a} + ${b}`;
+                    break;
+                case '-':
+                    a = Math.floor(Math.random() * 50) + 10;
+                    b = Math.floor(Math.random() * (a - 1)) + 1; // Ensure positive result
+                    result = a - b;
+                    text = `${a} - ${b}`;
+                    break;
+                case '*':
+                    a = Math.floor(Math.random() * 12) + 1;
+                    b = Math.floor(Math.random() * 9) + 1;
+                    result = a * b;
+                    text = `${a} × ${b}`;
+                    break;
+                case '/':
+                    b = Math.floor(Math.random() * 9) + 2; // Divisor
+                    result = Math.floor(Math.random() * 12) + 1; // Quotient
+                    a = b * result; // Dividend (ensures whole number)
+                    text = `${a} ÷ ${b}`;
+                    break;
+            }
+            return { val: result, text: text };
+        }
+
+        function nextRound() {
+            if(!gameActive) return;
+
+            const bubbleArea = document.getElementById('bubble-area');
+            bubbleArea.innerHTML = '';
+            currentValues = [];
+            clickedOrder = 0;
+            timeRemaining = MAX_TIME; // Reset timer for new round
+            
+            // Generate 3 unique values
+            while(currentValues.length < 3) {
+                let eq = generateEquation();
+                // Ensure no duplicate values in the same round for clarity
+                if(!currentValues.some(e => e.val === eq.val)) {
+                    currentValues.push({ ...eq, id: currentValues.length });
+                }
+            }
+
+            // Create bubbles in DOM
+            currentValues.forEach((item, index) => {
+                const bubble = document.createElement('div');
+                bubble.classList.add('bubble');
+                bubble.innerText = item.text;
+                bubble.dataset.val = item.val;
+                bubble.dataset.id = item.id;
+                bubble.onclick = () => handleBubbleClick(bubble, item.val);
+                bubbleArea.appendChild(bubble);
+            });
+
+            startTimer();
+        }
+
+        function handleBubbleClick(element, value) {
+            if (!gameActive || element.classList.contains('popped')) return;
+
+            // Sort current values to find the expected next smallest number
+            const sortedVals = [...currentValues].sort((a, b) => a.val - b.val);
+            const expectedVal = sortedVals[clickedOrder].val;
+
+            if (value === expectedVal) {
+                // Correct
+                element.classList.add('popped');
+                clickedOrder++;
+
+                // Check if round is complete
+                if (clickedOrder === 3) {
+                    score += 10 + Math.ceil(timeRemaining / 1000); // Bonus for speed
+                    document.getElementById('score').innerText = score;
+                    round++;
+                    document.getElementById('round').innerText = round;
+                    setTimeout(nextRound, 500); // Short delay before next round
+                }
+            } else {
+                // Wrong
+                element.classList.add('wrong');
+                gameOver();
+            }
+        }
+
+        function startTimer() {
+            // Cancel any existing animation frame
+            if (timerInterval) cancelAnimationFrame(timerInterval);
+            
+            let start = performance.now();
+            
+            function step(timestamp) {
+                if (!gameActive) return;
+                
+                const elapsed = timestamp - start;
+                // Calculate progress differently: we reduce the width
+                const percentage = Math.max(0, 100 - (elapsed / MAX_TIME * 100));
+                
+                document.getElementById('timer-bar').style.width = percentage + "%";
+                timeRemaining = MAX_TIME - elapsed;
+
+                if (elapsed < MAX_TIME) {
+                    timerInterval = requestAnimationFrame(step);
+                } else {
+                    gameOver();
+                }
+            }
+            timerInterval = requestAnimationFrame(step);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            cancelAnimationFrame(timerInterval);
+            document.getElementById('message-area').innerHTML = 
+                `<div class="game-over">Game Over!</div><p>Final Score: ${score}</p>`;
+            document.getElementById('start-btn').innerText = "Play Again";
+            document.getElementById('start-btn').classList.remove('hidden');
+            
+            // Reveal correct answers by greying out bubbles
+            const bubbles = document.querySelectorAll('.bubble');
+            bubbles.forEach(b => {
+                const val = b.dataset.val;
+                b.innerHTML += `<br><small>(${val})</small>`;
+                b.style.pointerEvents = 'none';
+                if(!b.classList.contains('popped') && !b.classList.contains('wrong')) {
+                   b.style.opacity = '0.5'; 
+                }
+            });
+        }
+    </script>
+</body>
+</html>
